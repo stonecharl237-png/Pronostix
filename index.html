@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pronostics foot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#F2F4EC;--card:#fff;--ink:#12261B;--mute:#5B6B60;--line:#D5DCCF;--home:#1F6B45;--away:#D9532B;--draw:#9AA39C;--acc:#E8A317}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1F16;--card:#16301F;--ink:#EAF1E6;--mute:#9DB1A2;--line:#2A4A36;--home:#4CC083;--away:#F0794F;--draw:#7E9185;--acc:#F2B134}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:8px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-bottom:8px}
+.teams{font-weight:700;font-size:18px;margin-bottom:10px}
+.form{display:flex;gap:4px;margin:2px 0 8px}
+.form i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px system-ui;font-style:normal;color:#fff}
+.W{background:var(--home)}.D{background:var(--draw)}.L{background:var(--away)}
+.bar{display:flex;height:30px;border-radius:8px;overflow:hidden;color:#fff;font-weight:700;font-size:13px;margin-top:8px}
+.bar span{display:flex;align-items:center;justify-content:center}
+.h{background:var(--home)}.n{background:var(--draw)}.a{background:var(--away)}
+.leg{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-top:4px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-weight:700}
+.conf{background:var(--acc);color:#1b1500;border-radius:8px;padding:2px 10px;font-size:13px;white-space:nowrap}
+.mk{color:var(--mute);font-size:13px;margin-top:6px}
+.warn{border-left:4px solid var(--acc);padding:8px 12px;font-size:13px;color:var(--mute)}
+.err{color:var(--away)}
+h2{font-size:18px;margin:20px 0 10px}
+.vipbox{display:flex;gap:8px;margin-bottom:8px}
+.vipbox input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:16px system-ui}
+.vipbox button{padding:10px 14px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:600 15px system-ui;cursor:pointer}
+.lock{opacity:.85}.lock .teams{filter:blur(4px)}.lock p{margin:0;color:var(--mute);font-size:14px}
+.hrow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.big{font-size:32px;font-weight:800}
+.badge{background:var(--acc);color:#1b1500;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>Pronostics du jour</h1>
+<p class="sub" id="date">Chargement…</p>
+<div id="vipbox"></div>
+<div id="out"></div>
+<div id="histo"></div>
+<p class="warn">Ces probabilités sont des estimations statistiques, pas des certitudes. Aucun gain n’est garanti. Réservé aux 18 ans et plus. Joue avec modération.</p>
+</main>
+<script>
+var pct=function(x){return Math.round(x*100)};
+function card(m){
+  var d=new Date(m.heure),h=d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  if(m.verrouille)return '<div class="card lock"><div class="top"><span>'+m.ligue+'</span><span>'+h+'</span></div><div class="teams">'+m.domicile+' – '+m.exterieur+'</div><p>🔒 Pronostic réservé aux membres VIP</p></div>';
+  var p=m.proba;
+  return '<div class="card"><div class="top"><span>'+m.ligue+'</span><span>'+h+'</span></div>'+
+  '<div class="teams">'+m.domicile+' – '+m.exterieur+'</div>'+
+  '<div class="bar"><span class="h" style="width:'+pct(p.H)+'%">'+pct(p.H)+'%</span><span class="n" style="width:'+pct(p.N)+'%">'+pct(p.N)+'%</span><span class="a" style="width:'+pct(p.A)+'%">'+pct(p.A)+'%</span></div>'+
+  '<div class="leg"><span>Domicile</span><span>Nul</span><span>Extérieur</span></div>'+
+  '<div class="pick"><span>'+m.pronostic+' (cote '+m.cote_pronostic.toFixed(2)+')</span><span class="conf">Confiance '+m.confiance.toLowerCase()+'</span></div>'+
+  (p.over25!==null?'<div class="mk">Plus de 2,5 buts : '+pct(p.over25)+'%</div>':'')+
+  '<div class="mk">Volume échangé : '+m.volume.toLocaleString('fr-FR')+' €'+(m.signal?' · L’argent se dirige vers <b>'+m.signal+'</b>':'')+'</div></div>';
+}
+function getCode(){try{return localStorage.getItem('vip')||''}catch(e){return ''}}
+function setCode(c){try{localStorage.setItem('vip',c)}catch(e){}}
+function charger(){
+  fetch('/api/matchs',{headers:{'x-vip-code':getCode()}}).then(function(r){return r.json()}).then(function(d){
+    if(d.erreur)throw new Error(d.erreur);
+    document.getElementById('date').textContent='Pronostics du jour · cotes et volumes Betfair';
+    var box=document.getElementById('vipbox');
+    box.innerHTML=d.vip?'<span class="badge">VIP actif</span>':'<div class="vipbox"><input id="code" placeholder="Code VIP" autocomplete="off"><button id="ok">Débloquer</button></div>';
+    if(!d.vip)document.getElementById('ok').onclick=function(){setCode(document.getElementById('code').value.trim());charger()};
+    var out='<h2>Pronostics classiques</h2>'+(d.classique.length?d.classique.map(card).join(''):'<p>Aucun match disponible pour le moment.</p>');
+    if(d.vipMatchs.length)out+='<h2>Pronostics VIP</h2>'+d.vipMatchs.map(card).join('');
+    document.getElementById('out').innerHTML=out;
+  }).catch(function(e){
+    document.getElementById('date').textContent='';
+    document.getElementById('out').innerHTML='<p class="err">Erreur : '+e.message+'</p>';
+  });
+}
+function pc(o){return o.total?Math.round(100*o.gagnes/o.total)+' % ('+o.gagnes+'/'+o.total+')':'–'}
+function historique(){
+  fetch('/api/historique').then(function(r){return r.json()}).then(function(d){
+    if(d.configure===false||d.erreur)return;
+    var g=d.global,html='<h2>Historique de nos résultats</h2><div class="card">';
+    if(!g.total){html+='<p style="margin:0">Les premiers résultats apparaîtront après la fin des matchs.</p>';}
+    else{
+      html+='<div class="big">'+Math.round(100*g.gagnes/g.total)+' %</div><div class="mk">de pronostics gagnants sur '+g.total+' matchs terminés'+(g.total<30?' · échantillon encore petit':'')+'</div>'+
+      '<div class="mk">Classiques : '+pc(d.classique)+' · VIP : '+pc(d.vip)+'</div><div style="margin-top:10px">'+
+      d.derniers.map(function(x){return '<div class="hrow"><span>'+(x.resultat==='gagne'?'✅':'❌')+' '+x.domicile+' – '+x.exterieur+'<br><small style="color:var(--mute)">'+x.pronostic+' · cote '+Number(x.cote).toFixed(2)+'</small></span><span>'+x.score+'</span></div>'}).join('')+'</div>';
+    }
+    if(d.diagnostic)html+='<p class="mk">Vérification des résultats : '+d.diagnostic+'</p>';
+    document.getElementById('histo').innerHTML=html+'</div>';
+  }).catch(function(){});
+}
+charger();historique();
+</script>
+</body>
+</html>
